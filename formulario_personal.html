@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JPRM Ascenso — Formulario Personal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f0f2f5; color: #222; }
+  header { background: #1a3a6b; color: white; padding: 16px 24px; }
+  header h1 { font-size: 1.1rem; }
+  header p  { font-size: 0.8rem; opacity: 0.85; margin-top: 2px; }
+  .container { max-width: 720px; margin: 24px auto; padding: 0 16px 60px; }
+  .card { background: white; border-radius: 8px; padding: 24px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  h2 { font-size: 1rem; color: #1a3a6b; margin-bottom: 16px; border-bottom: 2px solid #1a3a6b; padding-bottom: 6px; }
+  label { display: block; font-size: 0.85rem; font-weight: bold; margin-bottom: 4px; margin-top: 12px; }
+  input[type=text], input[type=date], input[type=number], select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9rem;
+  }
+  textarea { min-height: 70px; resize: vertical; }
+  .fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fila3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .check-group { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .check-group input[type=checkbox] { width: 18px; height: 18px; cursor: pointer; }
+  .check-group label { margin: 0; font-weight: normal; cursor: pointer; }
+  .seccion-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
+  .progress-bar { height: 6px; background: #e0e0e0; border-radius: 3px; margin-bottom: 24px; }
+  .progress-fill { height: 100%; background: #1a3a6b; border-radius: 3px; transition: width .3s; }
+  .pasos { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+  .paso-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: bold; cursor: default; }
+  .paso-dot.activo  { background: #1a3a6b; color: white; }
+  .paso-dot.completo{ background: #28a745; color: white; }
+  .paso-dot.pendiente{ background: #ddd; color: #666; }
+  .nav-btns { display: flex; gap: 12px; margin-top: 20px; }
+  button { padding: 10px 22px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9rem; font-weight: bold; }
+  .btn-primario { background: #1a3a6b; color: white; }
+  .btn-primario:hover { background: #14305a; }
+  .btn-secundario { background: #e0e0e0; color: #333; }
+  .btn-secundario:hover { background: #ccc; }
+  .btn-exito { background: #28a745; color: white; width: 100%; margin-top: 12px; padding: 14px; font-size: 1rem; }
+  .alerta { padding: 12px 16px; border-radius: 4px; margin-bottom: 16px; font-size: 0.9rem; }
+  .alerta-info    { background: #e8f0fe; border: 1px solid #4a90d9; color: #1a3a6b; }
+  .alerta-exito   { background: #d4edda; border: 1px solid #28a745; color: #155724; }
+  .alerta-error   { background: #f8d7da; border: 1px solid #dc3545; color: #721c24; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; margin-right: 6px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .detalle-condicional { display: none; margin-top: 6px; }
+  .firma-box { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 16px; margin-top: 12px; }
+  .firma-box p { font-size: 0.85rem; color: #555; margin-bottom: 10px; line-height: 1.5; }
+  #pantalla-final { display: none; text-align: center; padding: 40px 20px; }
+  #pantalla-final .icono { font-size: 4rem; margin-bottom: 16px; }
+  #pantalla-final h2 { color: #28a745; border: none; }
+  #pantalla-carga { display: none; text-align: center; padding: 60px; }
+  #pantalla-error-token { display: none; text-align: center; padding: 60px; }
+  #formulario-principal { display: none; }
+  .requerido { color: #dc3545; }
+  .paso-contenido { display: none; }
+  .paso-contenido.activo { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Policía Federal Argentina — JPRM Ascenso</h1>
+  <p>Junta Permanente de Reconocimientos Médicos · Formulario Digital Confidencial</p>
+</header>
+
+<div class="container">
+
+  <!-- CARGA INICIAL -->
+  <div id="pantalla-carga" class="card" style="display:block">
+    <div style="text-align:center;padding:40px">
+      <div class="spinner" style="border-color:#1a3a6b;border-top-color:transparent;width:32px;height:32px;border-width:3px;display:inline-block"></div>
+      <p style="margin-top:16px;color:#666">Cargando formulario…</p>
+    </div>
+  </div>
+
+  <!-- TOKEN INVÁLIDO -->
+  <div id="pantalla-error-token" class="card">
+    <div class="alerta alerta-error">
+      <strong>Link no válido.</strong> El enlace que recibiste es inválido o ya fue utilizado.
+      Comunicate con la División JPRM.
+    </div>
+  </div>
+
+  <!-- FORMULARIO PRINCIPAL -->
+  <div id="formulario-principal">
+
+    <div class="card" style="margin-bottom:8px">
+      <div id="info-persona"></div>
+      <div class="progress-bar" style="margin-top:12px;margin-bottom:0">
+        <div class="progress-fill" id="barra-progreso" style="width:14%"></div>
+      </div>
+      <div class="pasos" style="margin-top:10px;margin-bottom:0" id="indicador-pasos"></div>
+    </div>
+
+    <div id="mensaje-global"></div>
+
+    <!-- PASO 1: Datos personales -->
+    <div class="paso-contenido activo" data-paso="1">
+      <div class="card">
+        <h2>Paso 1 — Verificación de datos</h2>
+        <p style="font-size:.85rem;color:#555;margin-bottom:12px">
+          Verificá que tus datos sean correctos. Los campos en gris vienen precargados del sistema.
+        </p>
+        <div class="fila2">
+          <div><label>Apellido</label><input type="text" id="apellido" readonly style="background:#f0f0f0"></div>
+          <div><label>Nombre</label><input type="text" id="nombre" readonly style="background:#f0f0f0"></div>
+        </div>
+        <div class="fila3">
+          <div><label>DNI</label><input type="text" id="dni" readonly style="background:#f0f0f0"></div>
+          <div><label>Legajo</label><input type="text" id="legajo_num" readonly style="background:#f0f0f0"></div>
+          <div><label>Grado</label><input type="text" id="grado" readonly style="background:#f0f0f0"></div>
+        </div>
+        <div><label>Dependencia</label><input type="text" id="dependencia" readonly style="background:#f0f0f0"></div>
+        <div class="fila2">
+          <div>
+            <label>Fecha de nacimiento <span class="requerido">*</span></label>
+            <input type="date" id="fecha_nacimiento">
+          </div>
+          <div>
+            <label>Sexo <span class="requerido">*</span></label>
+            <select id="sexo">
+              <option value="">-- Seleccionar --</option>
+              <option value="M">Masculino</option>
+              <option value="F">Femenino</option>
+              <option value="X">No binario / Otro</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 2: Antecedentes -->
+    <div class="paso-contenido" data-paso="2">
+      <div class="card">
+        <h2>Paso 2 — Antecedentes médicos (Anexo V)</h2>
+        <p style="font-size:.85rem;color:#555;margin-bottom:8px">
+          Marcá todas las opciones que apliquen a tu historial médico personal.
+        </p>
+        <label style="margin-top:4px">¿Tenés antecedentes de alguna de estas condiciones?</label>
+        <div class="seccion-checks">
+          <div class="check-group"><input type="checkbox" id="av_cardio"><label for="av_cardio">Cardiopatía / problemas cardíacos</label></div>
+          <div class="check-group"><input type="checkbox" id="av_resp"><label for="av_resp">Enfermedades respiratorias</label></div>
+          <div class="check-group"><input type="checkbox" id="av_neuro"><label for="av_neuro">Enfermedades neurológicas</label></div>
+          <div class="check-group"><input type="checkbox" id="av_psiq"><label for="av_psiq">Trastornos psiquiátricos</label></div>
+          <div class="check-group"><input type="checkbox" id="av_metabol"><label for="av_metabol">Diabetes / Hipertensión / Metabolismo</label></div>
+          <div class="check-group"><input type="checkbox" id="av_osteo"><label for="av_osteo">Problemas osteoarticulares</label></div>
+          <div class="check-group"><input type="checkbox" id="av_otros" onchange="toggleDetalle('av_otros','det_otros')"><label for="av_otros">Otras enfermedades</label></div>
+        </div>
+        <div class="detalle-condicional" id="det_otros">
+          <label>Especificá cuáles:</label>
+          <textarea id="av_otros_det" placeholder="Describí brevemente…"></textarea>
+        </div>
+
+        <div class="check-group" style="margin-top:16px">
+          <input type="checkbox" id="av_medicacion" onchange="toggleDetalle('av_medicacion','det_medicacion')">
+          <label for="av_medicacion">Tomás medicación habitual actualmente</label>
+        </div>
+        <div class="detalle-condicional" id="det_medicacion">
+          <label>Nombre y dosis del medicamento:</label>
+          <textarea id="av_medicacion_det" placeholder="Ej: Enalapril 10mg / día…"></textarea>
+        </div>
+
+        <div class="check-group" style="margin-top:8px">
+          <input type="checkbox" id="av_cirugias" onchange="toggleDetalle('av_cirugias','det_cirugias')">
+          <label for="av_cirugias">Tuviste cirugías previas</label>
+        </div>
+        <div class="detalle-condicional" id="det_cirugias">
+          <label>Tipo de cirugía y año aproximado:</label>
+          <textarea id="av_cirugias_det" placeholder="Ej: Apendicectomía 2018…"></textarea>
+        </div>
+
+        <div class="check-group" style="margin-top:8px">
+          <input type="checkbox" id="av_alergias" onchange="toggleDetalle('av_alergias','det_alergias')">
+          <label for="av_alergias">Tenés alergias conocidas</label>
+        </div>
+        <div class="detalle-condicional" id="det_alergias">
+          <label>¿A qué? (medicamentos, alimentos, etc.):</label>
+          <textarea id="av_alergias_det" placeholder="Ej: Penicilina, mariscos…"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 3: Hábitos -->
+    <div class="paso-contenido" data-paso="3">
+      <div class="card">
+        <h2>Paso 3 — Hábitos y estilo de vida (Anexo V)</h2>
+
+        <div class="check-group">
+          <input type="checkbox" id="av_tabaco">
+          <label for="av_tabaco">Soy fumador/a (tabaco u otro)</label>
+        </div>
+        <div class="check-group">
+          <input type="checkbox" id="av_alcohol">
+          <label for="av_alcohol">Consumo bebidas alcohólicas de forma habitual</label>
+        </div>
+        <div class="check-group">
+          <input type="checkbox" id="av_actividad" onchange="toggleDetalle('av_actividad','det_actividad')">
+          <label for="av_actividad">Realizo actividad física regular</label>
+        </div>
+        <div class="detalle-condicional" id="det_actividad">
+          <label>Frecuencia y tipo:</label>
+          <input type="text" id="av_actividad_frec" placeholder="Ej: Running 3 veces por semana">
+        </div>
+
+        <label style="margin-top:16px">Observaciones adicionales (opcional):</label>
+        <textarea id="av_observaciones" placeholder="Cualquier información médica relevante que quieras comunicar…"></textarea>
+      </div>
+    </div>
+
+    <!-- PASO 4: Declaración Jurada (Anexo III) -->
+    <div class="paso-contenido" data-paso="4">
+      <div class="card">
+        <h2>Paso 4 — Declaración personal (Anexo III)</h2>
+        <div class="alerta alerta-info">
+          Las respuestas a continuación forman parte de una <strong>declaración jurada</strong>.
+          La omisión o falsedad de datos tiene consecuencias legales.
+        </div>
+
+        <div class="check-group" style="margin-top:12px">
+          <input type="checkbox" id="aiii_enf_actual" onchange="toggleDetalle('aiii_enf_actual','det_enf_actual')">
+          <label for="aiii_enf_actual">Padezco alguna enfermedad o afección en la actualidad</label>
+        </div>
+        <div class="detalle-condicional" id="det_enf_actual">
+          <label>Detalle:</label><textarea id="aiii_enf_actual_det"></textarea>
+        </div>
+
+        <div class="check-group" style="margin-top:8px">
+          <input type="checkbox" id="aiii_decl_med" onchange="toggleDetalle('aiii_decl_med','det_decl_med')">
+          <label for="aiii_decl_med">Estoy bajo tratamiento médico o psicológico actualmente</label>
+        </div>
+        <div class="detalle-condicional" id="det_decl_med">
+          <label>Tipo de tratamiento / profesional:</label><textarea id="aiii_decl_med_det"></textarea>
+        </div>
+
+        <div class="check-group" style="margin-top:8px">
+          <input type="checkbox" id="aiii_internacion" onchange="toggleDetalle('aiii_internacion','det_internacion')">
+          <label for="aiii_internacion">Tuve internaciones en los últimos 5 años</label>
+        </div>
+        <div class="detalle-condicional" id="det_internacion">
+          <label>Motivo y año:</label><textarea id="aiii_internacion_det"></textarea>
+        </div>
+
+        <div class="check-group" style="margin-top:8px">
+          <input type="checkbox" id="aiii_accidente" onchange="toggleDetalle('aiii_accidente','det_accidente')">
+          <label for="aiii_accidente">Tuve accidentes de trabajo o lesiones importantes</label>
+        </div>
+        <div class="detalle-condicional" id="det_accidente">
+          <label>Descripción:</label><textarea id="aiii_accidente_det"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 5: Consentimiento médico -->
+    <div class="paso-contenido" data-paso="5">
+      <div class="card">
+        <h2>Paso 5 — Consentimiento Informado (Anexo VI)</h2>
+        <div class="alerta alerta-info">
+          Leé atentamente el siguiente texto antes de firmar.
+        </div>
+        <div style="font-size:.85rem;line-height:1.7;margin:12px 0;max-height:220px;overflow-y:auto;border:1px solid #ddd;padding:12px;border-radius:4px">
+          <p>En el marco del proceso de ascenso de la Policía Federal Argentina, y de acuerdo con las normativas vigentes, la Junta Permanente de Reconocimientos Médicos (JPRM) llevará a cabo una evaluación médica integral que incluye revisión de antecedentes clínicos, examen físico y determinación del estado de aptitud psicofísica.</p>
+          <p style="margin-top:8px">Mediante el presente, presto mi consentimiento libre, voluntario e informado para:</p>
+          <ul style="margin:8px 0 8px 20px">
+            <li>La realización del examen médico de aptitud física.</li>
+            <li>La revisión de la información de salud declarada en este formulario.</li>
+            <li>El tratamiento de mis datos de salud con fines exclusivamente institucionales, bajo estricta confidencialidad.</li>
+          </ul>
+          <p>Entiendo que la información brindada es confidencial y solo será utilizada por el personal médico autorizado de la JPRM en el marco del proceso de ascenso.</p>
+        </div>
+        <div class="check-group">
+          <input type="checkbox" id="consent_medico">
+          <label for="consent_medico"><strong>Presto conformidad con el consentimiento informado para la evaluación médica.</strong></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 6: Consentimiento psicológico -->
+    <div class="paso-contenido" data-paso="6">
+      <div class="card">
+        <h2>Paso 6 — Evaluación Psicológica (Anexo VI)</h2>
+        <div class="alerta alerta-info">
+          La evaluación psicológica es parte del proceso de ascenso. Tu participación es obligatoria.
+        </div>
+        <div style="font-size:.85rem;line-height:1.7;margin:12px 0;max-height:200px;overflow-y:auto;border:1px solid #ddd;padding:12px;border-radius:4px">
+          <p>La evaluación psicológica tiene como objetivo valorar el estado psíquico general del personal en proceso de ascenso, incluyendo aspectos cognitivos, emocionales y de personalidad relevantes para el desempeño del cargo.</p>
+          <p style="margin-top:8px">La información obtenida en dicha evaluación es estrictamente confidencial y solo será comunicada a las autoridades competentes en la forma de un dictamen de aptitud o no aptitud.</p>
+        </div>
+        <div class="check-group">
+          <input type="checkbox" id="consent_psico">
+          <label for="consent_psico"><strong>Presto conformidad con la realización de la evaluación psicológica.</strong></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 7: Firma digital -->
+    <div class="paso-contenido" data-paso="7">
+      <div class="card">
+        <h2>Paso 7 — Firma como Declaración Jurada</h2>
+        <div class="alerta alerta-info">
+          Al completar los campos a continuación y presionar <strong>Enviar</strong>, estás firmando digitalmente este formulario bajo declaración jurada. Los datos no podrán modificarse una vez enviados.
+        </div>
+        <div class="firma-box">
+          <p>Declaro bajo juramento que toda la información proporcionada en este formulario es verdadera, completa y exacta. Entiendo que la falsedad u omisión de datos puede acarrear consecuencias disciplinarias y/o legales conforme a la normativa vigente.</p>
+          <label>Nombre y apellido completo <span class="requerido">*</span></label>
+          <input type="text" id="firma_nombre" placeholder="Escribí tu nombre y apellido tal como figura en el DNI">
+          <label>DNI <span class="requerido">*</span></label>
+          <input type="text" id="firma_dni" placeholder="Sin puntos">
+          <p style="font-size:.8rem;color:#888;margin-top:10px">
+            Fecha y hora del envío: <strong id="fecha-envio"></strong>
+          </p>
+        </div>
+        <button class="btn-exito" id="btn-enviar" onclick="enviarFormulario()">
+          ✅ Enviar Declaración Jurada
+        </button>
+      </div>
+    </div>
+
+    <!-- Botones de navegación -->
+    <div class="nav-btns" id="nav-btns">
+      <button class="btn-secundario" id="btn-anterior" onclick="irPaso(-1)" style="display:none">← Anterior</button>
+      <button class="btn-primario" id="btn-siguiente" onclick="irPaso(1)">Siguiente →</button>
+    </div>
+
+  </div><!-- /formulario-principal -->
+
+  <!-- PANTALLA FINAL -->
+  <div id="pantalla-final" class="card">
+    <div class="icono">✅</div>
+    <h2>Formulario enviado correctamente</h2>
+    <p style="margin-top:12px;color:#555;font-size:.95rem">
+      Tu declaración jurada fue registrada. El médico de la JPRM completará la revisión en los próximos días.
+      No es necesario que realices ninguna otra acción.
+    </p>
+    <p style="margin-top:12px;color:#888;font-size:.8rem">Podés cerrar esta ventana.</p>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── CONFIGURACIÓN SUPABASE ──────────────────────────────────
+const SUPABASE_URL  = 'https://abwayvglhbguuwnjtqtx.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFid2F5dmdsaGJndXV3bmp0cXR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5MjU5NjQsImV4cCI6MjA5ODUwMTk2NH0.pChIet5UO5nwqemfkKACfCLTzxr5jBk3-CcWXzerT8k';
+// ───────────────────────────────────────────────────────────
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+let pasoActual = 1;
+const TOTAL_PASOS = 7;
+let tokenValido = '';
+let legajoId = '';
+
+// Helpers
+function el(id) { return document.getElementById(id); }
+function toggleDetalle(checkId, detalleId) {
+  const chk = el(checkId);
+  const det = el(detalleId);
+  if (det) det.style.display = chk.checked ? 'block' : 'none';
+}
+function mostrarMensaje(tipo, texto) {
+  const div = el('mensaje-global');
+  div.innerHTML = `<div class="alerta alerta-${tipo}">${texto}</div>`;
+  setTimeout(() => div.innerHTML = '', 5000);
+}
+
+// Init
+window.addEventListener('DOMContentLoaded', async () => {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('token');
+
+  if (!token) {
+    el('pantalla-carga').style.display = 'none';
+    el('pantalla-error-token').style.display = 'block';
+    return;
+  }
+
+  try {
+    const { data, error } = await sb.rpc('obtener_legajo_por_token', { p_token: token });
+    if (error || !data) throw new Error('Token inválido');
+
+    const legajo = typeof data === 'string' ? JSON.parse(data) : data;
+
+    if (legajo.estado !== 'pendiente_persona') {
+      el('pantalla-carga').style.display = 'none';
+      el('pantalla-final').style.display = 'block';
+      return;
+    }
+
+    tokenValido = token;
+    legajoId = legajo.id;
+
+    // Poblar datos
+    el('apellido').value   = legajo.apellido   || '';
+    el('nombre').value     = legajo.nombre      || '';
+    el('dni').value        = legajo.dni         || '';
+    el('legajo_num').value = legajo.legajo      || '';
+    el('grado').value      = legajo.grado       || '';
+    el('dependencia').value= legajo.dependencia || '';
+    if (legajo.fecha_nacimiento) el('fecha_nacimiento').value = legajo.fecha_nacimiento;
+    if (legajo.sexo)             el('sexo').value             = legajo.sexo;
+
+    el('pantalla-carga').style.display = 'none';
+    el('formulario-principal').style.display = 'block';
+    actualizarUI();
+    el('fecha-envio').textContent = new Date().toLocaleString('es-AR');
+
+  } catch(e) {
+    el('pantalla-carga').style.display = 'none';
+    el('pantalla-error-token').style.display = 'block';
+  }
+});
+
+function actualizarUI() {
+  // Pasos
+  document.querySelectorAll('.paso-contenido').forEach(p => {
+    p.classList.toggle('activo', parseInt(p.dataset.paso) === pasoActual);
+  });
+
+  // Barra progreso
+  el('barra-progreso').style.width = (pasoActual / TOTAL_PASOS * 100) + '%';
+
+  // Indicador dots
+  let html = '';
+  for (let i = 1; i <= TOTAL_PASOS; i++) {
+    const cls = i < pasoActual ? 'completo' : i === pasoActual ? 'activo' : 'pendiente';
+    const sym = i < pasoActual ? '✓' : i;
+    html += `<div class="paso-dot ${cls}" title="Paso ${i}">${sym}</div>`;
+  }
+  el('indicador-pasos').innerHTML = html;
+
+  // Botones
+  el('btn-anterior').style.display = pasoActual > 1 ? 'inline-block' : 'none';
+  el('btn-siguiente').style.display = pasoActual < TOTAL_PASOS ? 'inline-block' : 'none';
+  el('btn-enviar') && (el('btn-enviar').style.display = pasoActual === TOTAL_PASOS ? 'inline-block' : 'none');
+
+  // Actualizar fecha firma
+  if (pasoActual === 7) {
+    el('fecha-envio').textContent = new Date().toLocaleString('es-AR');
+  }
+}
+
+function validarPasoActual() {
+  if (pasoActual === 1) {
+    if (!el('fecha_nacimiento').value) { mostrarMensaje('error', 'Completá la fecha de nacimiento.'); return false; }
+    if (!el('sexo').value)             { mostrarMensaje('error', 'Seleccioná el sexo.'); return false; }
+  }
+  if (pasoActual === 5 && !el('consent_medico').checked) {
+    mostrarMensaje('error', 'Debés aceptar el consentimiento médico para continuar.'); return false;
+  }
+  if (pasoActual === 6 && !el('consent_psico').checked) {
+    mostrarMensaje('error', 'Debés aceptar el consentimiento psicológico para continuar.'); return false;
+  }
+  return true;
+}
+
+function irPaso(delta) {
+  if (delta > 0 && !validarPasoActual()) return;
+  pasoActual = Math.max(1, Math.min(TOTAL_PASOS, pasoActual + delta));
+  actualizarUI();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function val(id) { const e = el(id); return e ? e.value : ''; }
+function chk(id) { const e = el(id); return e ? e.checked : false; }
+
+async function enviarFormulario() {
+  const fn = val('firma_nombre').trim();
+  const fd = val('firma_dni').trim();
+  if (!fn || !fd) { mostrarMensaje('error', 'Completá tu nombre y DNI para firmar.'); return; }
+
+  const btn = el('btn-enviar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Enviando…';
+
+  const datos = {
+    fecha_nacimiento: val('fecha_nacimiento'),
+    sexo: val('sexo'),
+    // Anexo V
+    av_antecedentes_cardio:   chk('av_cardio'),
+    av_antecedentes_resp:     chk('av_resp'),
+    av_antecedentes_neuro:    chk('av_neuro'),
+    av_antecedentes_psiq:     chk('av_psiq'),
+    av_antecedentes_metabol:  chk('av_metabol'),
+    av_antecedentes_osteo:    chk('av_osteo'),
+    av_antecedentes_otros:    chk('av_otros'),
+    av_antecedentes_otros_det: val('av_otros_det'),
+    av_medicacion_actual:     chk('av_medicacion'),
+    av_medicacion_detalle:    val('av_medicacion_det'),
+    av_cirugias:              chk('av_cirugias'),
+    av_cirugias_detalle:      val('av_cirugias_det'),
+    av_alergias:              chk('av_alergias'),
+    av_alergias_detalle:      val('av_alergias_det'),
+    av_tabaco:                chk('av_tabaco'),
+    av_alcohol:               chk('av_alcohol'),
+    av_actividad_fisica:      chk('av_actividad'),
+    av_actividad_fisica_frec: val('av_actividad_frec'),
+    av_observaciones:         val('av_observaciones'),
+    // Anexo III
+    aiii_decl_enf_actual:     chk('aiii_enf_actual'),
+    aiii_decl_enf_actual_det: val('aiii_enf_actual_det'),
+    aiii_decl_medicacion:     chk('aiii_decl_med'),
+    aiii_decl_medicacion_det: val('aiii_decl_med_det'),
+    aiii_decl_internacion:    chk('aiii_internacion'),
+    aiii_decl_internacion_det:val('aiii_internacion_det'),
+    aiii_decl_accidente:      chk('aiii_accidente'),
+    aiii_decl_accidente_det:  val('aiii_accidente_det'),
+    // Consentimientos / firma
+    consentimiento_aceptado:  chk('consent_medico'),
+    consentimiento_psico_acep:chk('consent_psico'),
+    firma_nombre: fn,
+    firma_dni:    fd
+  };
+
+  try {
+    const { data, error } = await sb.rpc('guardar_datos_persona', {
+      p_token: tokenValido,
+      p_datos: datos
+    });
+    if (error) throw error;
+
+    el('formulario-principal').style.display = 'none';
+    el('pantalla-final').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  } catch(e) {
+    mostrarMensaje('error', 'Error al enviar: ' + (e.message || 'Intentá nuevamente.'));
+    btn.disabled = false;
+    btn.innerHTML = '✅ Enviar Declaración Jurada';
+  }
+}
+</script>
+</body>
+</html>
